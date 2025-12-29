@@ -1,0 +1,4 @@
+/*   ampl  freq      start  duration fade(amplitude and frequency resp.)*/
+{    0.5f, 329.628,  0.0f,  3,            true,      false        },
+{    0.5f, 391.995f, 0.0f,  3,            true,      false        }
+// vim: ft=csv

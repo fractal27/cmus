@@ -1,0 +1,67 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/cc",
+      "-c",
+      "-DDEBUG",
+      "-o",
+      "test",
+      "test.c"
+    ],
+    "directory": "/home/ganon/Personal/repos/c-music",
+    "file": "/home/ganon/Personal/repos/c-music/test.c",
+    "output": "/home/ganon/Personal/repos/c-music/test"
+  },
+  {
+    "arguments": [
+      "/usr/bin/cc",
+      "-c",
+      "-DDEBUG",
+      "-o",
+      "test",
+      "test.h"
+    ],
+    "directory": "/home/ganon/Personal/repos/c-music",
+    "file": "/home/ganon/Personal/repos/c-music/test.h",
+    "output": "/home/ganon/Personal/repos/c-music/test"
+  },
+  {
+    "arguments": [
+      "/usr/bin/cc",
+      "-c",
+      "-DDEBUG",
+      "-o",
+      "test",
+      "log.c"
+    ],
+    "directory": "/home/ganon/Personal/repos/c-music",
+    "file": "/home/ganon/Personal/repos/c-music/log.c",
+    "output": "/home/ganon/Personal/repos/c-music/test"
+  },
+  {
+    "arguments": [
+      "/usr/bin/cc",
+      "-c",
+      "-DDEBUG",
+      "-o",
+      "test",
+      "test.wav.c"
+    ],
+    "directory": "/home/ganon/Personal/repos/c-music",
+    "file": "/home/ganon/Personal/repos/c-music/test.wav.c",
+    "output": "/home/ganon/Personal/repos/c-music/test"
+  },
+  {
+    "arguments": [
+      "/usr/bin/cc",
+      "-c",
+      "-DDEBUG",
+      "-o",
+      "test",
+      "wav.c"
+    ],
+    "directory": "/home/ganon/Personal/repos/c-music",
+    "file": "/home/ganon/Personal/repos/c-music/wav.c",
+    "output": "/home/ganon/Personal/repos/c-music/test"
+  }
+]
