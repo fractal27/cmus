@@ -3,7 +3,8 @@
     "arguments": [
       "/usr/bin/cc",
       "-c",
-      "-DDEBUG",
+      "-O3",
+      "-march=native",
       "-o",
       "test",
       "test.c"
@@ -16,7 +17,8 @@
     "arguments": [
       "/usr/bin/cc",
       "-c",
-      "-DDEBUG",
+      "-O3",
+      "-march=native",
       "-o",
       "test",
       "test.h"
@@ -29,7 +31,8 @@
     "arguments": [
       "/usr/bin/cc",
       "-c",
-      "-DDEBUG",
+      "-O3",
+      "-march=native",
       "-o",
       "test",
       "log.c"
@@ -42,7 +45,8 @@
     "arguments": [
       "/usr/bin/cc",
       "-c",
-      "-DDEBUG",
+      "-O3",
+      "-march=native",
       "-o",
       "test",
       "test.wav.c"
@@ -55,7 +59,8 @@
     "arguments": [
       "/usr/bin/cc",
       "-c",
-      "-DDEBUG",
+      "-O3",
+      "-march=native",
       "-o",
       "test",
       "wav.c"

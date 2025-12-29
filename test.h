@@ -3,6 +3,7 @@
 
 #include <time.h>
 #include <stdio.h>
+
 #define PRINT_EXECTIME_INIT \
     struct timespec start, end;\
     double elapsed_time;
@@ -52,11 +53,13 @@
               fprintf(stderr,"\r\e[41m ERR \e[0m \n Assertion %s failed, instead \n%s -> " type_spec_x "\n%s -> " type_spec_y "\n", #x " == " #y, #x, x, #y, y);\
               exit(1);\
        }
+
 #define TASSERT(x) \
        if(!(x)){\
               fprintf(stderr,"\r\e[41m ERR \e[0m \n Assertion %s failed", #x);\
               exit(1);\
        }
+
 
 void test_wav();
 

@@ -1,9 +1,11 @@
-#include <math.h>
-#include <assert.h>
-#include <stdio.h>
 #include "wav.h"
-#include "log.h"
 #include "defs.h"
+#include "log.h"
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
 
 static char wav_const_filetypeblocid[] = "RIFF"; // 4
 static char wav_const_fileformatid[] = "WAVE";
@@ -23,9 +25,9 @@ is_little_endian(){
 }
 
 
-void reverse_bytes(uint8_t *data, size_t len) {
-       uint8_t *start = data;
-       uint8_t *end = data + len - 1;
+void reverse_bytes(u8 *data, u64 len) {
+       u8 *start = data;
+       u8 *end = data + len - 1;
 
        while (start < end) {
               uint8_t temp = *start;
@@ -36,35 +38,114 @@ void reverse_bytes(uint8_t *data, size_t len) {
        }
 }
 
+// if an error occurred, log it to stdlog and then return
+// if the file read/write has errored
+bool frw_check_error(FILE* f, size_t frw_return, size_t expected_size_rw){
+       if(frw_return != expected_size_rw){
+              int error = ferror(f);
+              if(likely(error)){
+                     LOG_ERROR("Read error: %s",strerror(error));
+                     clearerr(f);
+                     return true;
+              }
+              if((error = feof(f))){
+                     LOG_ERROR("End of file while reading: did the file get truncated?");
+                     clearerr(f);
+                     return true;
+              } 
+              LOG_ERROR("Unknown error; return size %lu isn't expected size %lu\n", frw_return, expected_size_rw);
+              perror("global errno set to");
+       }
+       // LOG_DEBUG("OK\n")
+       return false;
+}
 
 
-void write_le_16(FILE* f, u16 n, const char* label) {
+bool
+write_le_16(FILE* f, u16 n, const char* label) {
        LOG_DEBUG("Writing \"%s\" [%zu] '%hu'\n", label, sizeof(u16), n);
        if(f != NULL){
-              if(!__builtin_expect(is_little_endian(),1)){
+              size_t write_return;
+              if(unlikely(!is_little_endian())){
                      reverse_bytes((u8*)&n, sizeof(u16));
-                     fwrite(&n, sizeof(u16), 1, f);
+                     write_return = fwrite(&n, sizeof(u16), 1, f);
               } else {
-                     fwrite(&n, sizeof(u16), 1, f);
+                     write_return = fwrite(&n, sizeof(u16), 1, f);
               }
+              return !frw_check_error(f, write_return, 1);
        }
+       return true;
 }
 
-void write_le_32(FILE* f, u32 n, const char* label) {
+bool
+write_le_32(FILE* f, u32 n, const char* label) {
        LOG_DEBUG("Writing \"%s\" [%zu] '%u'\n", label, sizeof(u32), n);
        if(f != NULL){
-              if(!__builtin_expect(is_little_endian(),1)){
+              size_t write_return;
+              if(unlikely(!is_little_endian())){
                      reverse_bytes((u8*)&n, sizeof(u32));
-                     fwrite(&n, sizeof(u32), 1, f);
+                     write_return = fwrite(&n, sizeof(u32), 1, f);
               } else {
-                     fwrite(&n, sizeof(u32), 1, f);
+                     write_return = fwrite(&n, sizeof(u32), 1, f);
               }
+              return !frw_check_error(f, write_return, 1);
        }
+       return true;
 }
 
-#define WRITE_LIT_STRING(f,s) if(f) fwrite((s), sizeof(s) - 1, 1, (f));
+bool
+read_le_16(FILE* f, u16* n, const char* label) {
+       LOG_DEBUG("Reading \"%s\" [%zu] into '%p'\n", label, sizeof(u16), n);
+       if(f != NULL){
+              size_t read_return;
+              if(unlikely(!is_little_endian())){
+                     reverse_bytes((u8*)n, sizeof(u16));
+                     read_return = fread(n, sizeof(u16), 1, f);
+              } else {
+                     read_return = fread(n, sizeof(u16), 1, f);
+              }
+              return !frw_check_error(f,read_return,1);
+       }
+       return true;
+}
 
-f32 smoothstep(f32 x){
+bool
+read_le_32(FILE* f, u32* n, const char* label) {
+       LOG_DEBUG("Reading \"%s\" [%zu] into '%p'\n", label, sizeof(u32), n);
+
+       if(f != NULL){
+              size_t fread_return = 0;
+              if(!likely(is_little_endian())){
+                     reverse_bytes((u8*)n, sizeof(u32));
+                     fread_return = fread(n, sizeof(u32), 1, f);
+              } else {
+                     fread_return = fread(n, sizeof(u32), 1, f);
+              }
+              return !frw_check_error(f, fread_return, 1);
+       }
+       return true;
+}
+
+bool write_lit_string(FILE* f,const char* string, size_t size){
+       LOG_DEBUG("Writing string literal [%zu] '%s'\n", size, string);
+       if(f) {
+              size_t write_return = fwrite(string, size - 1, 1, (f));
+              return !frw_check_error(f, write_return, 1);
+       }
+       return true;
+}
+bool read_lit_string_chk(FILE* f, char* read_string, size_t size) {
+       LOG_DEBUG("Reading string literal [%zu] '%s'\n", size, read_string);
+       if(f) {
+              char s[size];
+              int read_return = fread(s, size - 1, 1, (f));
+              return !strncmp(s,read_string,size-1)
+                  && !frw_check_error(f, read_return, 1);
+       }
+       return true;
+}
+
+static f32 smoothstep(f32 x){
        return 6 * x * x * (1 - x) * (1 - x);
 }
 
@@ -94,34 +175,57 @@ wav_data_write_f32(i32* data, u32 nsamples, u32 frequency){
                             y += amplitude * (f32)sinf(t * frequency * 2.0f * (float)M_PI);
                      }
               }
-              *++data = (i32)(y * 32767.0f);
+              data[i] = (i32)(y * 32767.0f);
        }
 }
 
-void
+bool
 wav_write(struct wav_info info, FILE* file){
        // file = NULL;
        u32 num_samples = info.duration * info.frequency;
        u32 file_size = num_samples * sizeof(u16) + 44;
        assert(info.chunk_size > CONSTSIZE_MIN);
 
-       WRITE_LIT_STRING(file, wav_const_filetypeblocid);
-       write_le_32(file, file_size - 8, "file_size - 8");
-       WRITE_LIT_STRING(file, wav_const_fileformatid);
-       WRITE_LIT_STRING(file, wav_const_formatblockid);
-       write_le_32(file, info.chunk_size - 8, "chunk_size - 8");
-       write_le_16(file, info.audio_format, "audio_format");
-       write_le_16(file, info.nchannels, "nchannels");
-       write_le_32(file, info.frequency, "frequency");
-       write_le_32(file, info.bytes_per_sec, "bytes_per_sec");
-       write_le_16(file, info.bytes_per_block, "bytes_per_block");
-       write_le_16(file, info.bits_per_sample, "bits_per_sample");
-       WRITE_LIT_STRING(file, wav_const_datablockid);
-       // write_le_32(file, info.bits_per_sample, "bits_per_sample");
-       // take any format, the function won't know.
-       LOG_DEBUG("Writing \"data\" [%zu] %p\n", sizeof(u16) * num_samples, info.data.float_fmt);
-       fwrite(info.data.float_fmt, sizeof(u16), num_samples, file);
+       if(!write_lit_string(file, wav_const_filetypeblocid, sizeof(wav_const_fileformatid))
+        || !write_le_32(file, file_size - 8, "file_size - 8")
+        || !write_lit_string(file, wav_const_fileformatid, sizeof(wav_const_fileformatid))
+        || !write_lit_string(file, wav_const_formatblockid, sizeof(wav_const_formatblockid))
+        || !write_le_32(file, info.chunk_size - 8, "chunk_size - 8")
+        || !write_le_16(file, info.audio_format, "audio_format")
+        || !write_le_16(file, info.nchannels, "nchannels")
+        || !write_le_32(file, info.frequency, "frequency")
+        || !write_le_32(file, info.bytes_per_sec, "bytes_per_sec")
+        || !write_le_16(file, info.bytes_per_block, "bytes_per_block")
+        || !write_le_16(file, info.bits_per_sample, "bits_per_sample")
+        || !write_lit_string(file, wav_const_datablockid, sizeof(wav_const_datablockid)))
+              return false;
+       LOG_INFO("Writing \"data\" [%zu] %p\n", sizeof(u16) * num_samples, info.data.float_fmt);
+       return !frw_check_error(file, fwrite(info.data.float_fmt, sizeof(u16), num_samples, file), num_samples);
 }
 
+bool
+wav_read(struct wav_info* info, u32* file_size, FILE* file){
+       // file = NULL;
+       assert(info != NULL && "Info parameter cannot be null");
+       if(!read_lit_string_chk(file, wav_const_filetypeblocid, sizeof(wav_const_filetypeblocid)))
+              return false;
+       assert(read_le_32(file, file_size, "file_size - 8"));
+       *file_size += 8;
 
+       if(!read_lit_string_chk(file, wav_const_fileformatid, sizeof(wav_const_fileformatid))
+        || !read_lit_string_chk(file, wav_const_formatblockid, sizeof(wav_const_formatblockid))
+        || !read_le_32(file, &info->chunk_size , "chunk_size - 8"))
+              return false;
+       info->chunk_size += 8;
+
+       if(!read_le_16(file, &info->audio_format, "audio_format")
+        || !read_le_16(file, &info->nchannels, "nchannels")
+        || !read_le_32(file, &info->frequency, "frequency")
+        || !read_le_32(file, &info->bytes_per_sec, "bytes_per_sec")
+        || !read_le_16(file, &info->bytes_per_block, "bytes_per_block")
+        || !read_le_16(file, &info->bits_per_sample, "bits_per_sample"))
+              return false;
+       info->duration = (*file_size - 44) / sizeof(u16) / info->frequency;
+       return true;
+}
 
